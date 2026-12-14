@@ -85,7 +85,7 @@ The repository code license applies only to the project code; it does not cover 
 
 ## References
 
-- Swedish University of Agricultural Sciences (SLU). (2026). *Analysis of Environmental Data 2 (SV0020, HT2026)* [Course]. Canvas. [Course page](https://canvas.slu.se/courses/16480)
+- Swedish University of Agricultural Sciences (SLU). (2026). *Analysis of Environmental Data 2 (SV0020, HT2026)* by Willian Lidberg.
 - Wu, Q. (2020). geemap: A Python package for interactive mapping with Google Earth Engine. *The Journal of Open Source Software, 5*(51), 2305. https://doi.org/10.21105/joss.02305
 
 Replace **[Your Name]** and make sure the MIT `LICENSE` file and any final repository details are in place before publishing.
