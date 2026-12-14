@@ -1,0 +1,110 @@
+import ee
+import geemap
+
+# Authenticate with your Google account and initialize Earth Engine.
+# Run authentication in a notebook; replace the placeholder with your project ID.
+ee.Authenticate(auth_mode="notebook")
+ee.Initialize(project="YOUR_GOOGLE_CLOUD_PROJECT_ID")
+
+# Define the region of interest (ROI).
+roi = ee.Geometry.Rectangle([85.1, 27.8, 85.7, 28.5])
+
+
+# Create a median NDVI composite from Sentinel-2 imagery.
+def get_ndvi_composite(start, end):
+    s2 = (
+        ee.ImageCollection("COPERNICUS/S2_HARMONIZED")
+        .filterBounds(roi)
+        # Earth Engine's filterDate includes the start date but excludes the end date.
+        .filterDate(start, end)
+        .select(["B8", "B4"])
+    )
+
+    # Print the number of images in the selected date range.
+    print(f"{start} to {end}: {s2.size().getInfo()} images")
+
+    # Calculate NDVI from the near-infrared (B8) and red (B4) bands.
+    return s2.median().normalizedDifference(["B8", "B4"]).rename("NDVI")
+
+
+# Set the pre-event date range and create its NDVI composite.
+pre_start = "2026-08-01"
+pre_end = "2026-08-25"
+ndvi_pre = get_ndvi_composite(pre_start, pre_end)
+
+# Set the post-event date range and create its NDVI composite.
+post_start = "2026-08-27"
+post_end = "2026-10-12"
+ndvi_post = get_ndvi_composite(post_start, post_end)
+
+# Calculate the NDVI difference: pre-event minus post-event.
+# Positive values indicate a lower NDVI after the event, but do not prove causation.
+dndvi = ndvi_pre.subtract(ndvi_post).rename("dNDVI")
+
+
+# Create a map with Esri's Dark Gray basemap.
+def make_dark_map(center, zoom):
+    m = geemap.Map(center=center, zoom=zoom)
+
+    # Remove the default basemap layer.
+    m.layers = m.layers[1:]
+
+    # Add Esri's World Dark Gray basemap.
+    m.add_tile_layer(
+        url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        name="Esri Dark Gray",
+        attribution="Esri",
+    )
+    return m
+
+
+# Set visualization palettes for NDVI and NDVI difference.
+ndvi_vis = {
+    "min": 0,
+    "max": 1,
+    "palette": ["grey", "#90EE90", "#1B5E20"],
+}
+dndvi_vis = {
+    "min": 0,
+    "max": 1,
+    "palette": ["yellow", "red", "black"],
+}
+
+# Create the comparison map.
+Map = make_dark_map([28.2, 85.4], 9)
+
+# Add pre- and post-event NDVI layers, hidden initially.
+Map.addLayer(
+    ndvi_pre.clip(roi),
+    ndvi_vis,
+    "NDVI Pre-avalanche (Aug 2026)",
+    False,
+)
+Map.addLayer(
+    ndvi_post.clip(roi),
+    ndvi_vis,
+    "NDVI Post-avalanche (Aug-Oct 2026)",
+    False,
+)
+
+# Mask dNDVI values at or below 0.1 to highlight larger declines.
+Map.addLayer(
+    dndvi.updateMask(dndvi.gt(0.1)).clip(roi),
+    dndvi_vis,
+    "dNDVI Avalanche Impact",
+)
+
+# Add a color bar and layer controls.
+Map.add_colorbar(
+    dndvi_vis["palette"],
+    vmin=0,
+    vmax=1,
+    label="Vegetation loss (dNDVI)",
+)
+Map.addLayerControl()
+
+# Attribution for published maps or figures using Sentinel-2 data:
+# "Contains modified Copernicus Sentinel data 2026."
+
+# Display the interactive map.
+Map
